@@ -250,7 +250,11 @@ function PhoneCard({
       if (!res.ok) throw new Error(data.error ?? "Något gick fel.");
       savePhone(data.phone);
       onPhoneChange(data.phone);
-      setMsg(`${data.linked} grupp(er) kopplade till ditt nummer.`);
+      setMsg(
+        data.linked > 0
+          ? `${data.linked} grupp(er) kopplade till ditt nummer.`
+          : "Nummer sparat! Grupper du skapar eller går med i kopplas automatiskt."
+      );
       setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Något gick fel.");
@@ -377,18 +381,16 @@ function PhoneCard({
         )}
         {!recover && (
           <p className="px-1 text-xs text-muted">
-            Numret kopplas till dina {memberships.length} grupp(er) på den här
-            enheten och används för nya grupper framöver. Ingen verifiering, inga
-            SMS.
+            {memberships.length > 0
+              ? `Numret kopplas till dina ${memberships.length} grupp(er) på den här enheten och används för nya grupper framöver.`
+              : "Numret sparas och kopplas automatiskt till grupper du skapar eller går med i."}{" "}
+            Ingen verifiering, inga SMS.
           </p>
         )}
         {error && <p className="px-1 text-sm text-blush">{error}</p>}
         <button
           onClick={recover ? doRecover : link}
-          disabled={
-            busy || !phoneInput.trim() || (recover && !nameInput.trim()) ||
-            (!recover && memberships.length === 0)
-          }
+          disabled={busy || !phoneInput.trim() || (recover && !nameInput.trim())}
           className="neo-pill neo-press w-full bg-sage px-5 py-3.5 font-display font-bold text-white hover:bg-sage-deep disabled:opacity-50"
         >
           {busy ? "Vänta…" : recover ? "Hitta grupper" : "Koppla nummer"}

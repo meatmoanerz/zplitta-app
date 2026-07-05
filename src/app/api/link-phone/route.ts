@@ -22,7 +22,9 @@ export async function POST(req: Request) {
   const tokens = (body.tokens ?? [])
     .filter((t) => /^[0-9a-f-]{36}$/i.test(t))
     .slice(0, 50);
-  if (tokens.length === 0) return jsonError("Inga medlemskap att koppla.");
+  // Inga medlemskap på enheten ännu: godkänn ändå så numret kan sparas lokalt
+  // och användas för grupper som skapas/joinas framöver.
+  if (tokens.length === 0) return Response.json({ linked: 0, phone });
 
   const { data, error } = await supabaseAdmin()
     .from("split_members")
