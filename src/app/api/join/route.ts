@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { jsonError } from "@/lib/server";
+import { authUser, jsonError } from "@/lib/server";
 
 export const runtime = "nodejs";
 
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   if (!code || !memberName) return jsonError("Kod och namn krävs.");
 
   const db = supabaseAdmin();
+  const userId = await authUser(req);
   const { data: group } = await db
     .from("split_groups")
     .select("id, name, currency, invite_code")
@@ -36,8 +37,11 @@ export async function POST(req: Request) {
     .maybeSingle();
 
   if (existing) {
-    if (!existing.is_active) {
-      await db.from("split_members").update({ is_active: true }).eq("id", existing.id);
+    const updates: { is_active?: boolean; user_id?: string } = {};
+    if (!existing.is_active) updates.is_active = true;
+    if (userId) updates.user_id = userId;
+    if (Object.keys(updates).length > 0) {
+      await db.from("split_members").update(updates).eq("id", existing.id);
     }
     return Response.json({
       group,
@@ -49,7 +53,7 @@ export async function POST(req: Request) {
 
   const { data: member, error } = await db
     .from("split_members")
-    .insert({ group_id: group.id, name: memberName })
+    .insert({ group_id: group.id, name: memberName, user_id: userId })
     .select("id, name, token")
     .single();
   if (error) return jsonError(error.message, 500);

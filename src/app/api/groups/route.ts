@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { generateInviteCode, jsonError } from "@/lib/server";
+import { authUser, generateInviteCode, jsonError } from "@/lib/server";
 
 export const runtime = "nodejs";
 
@@ -19,6 +19,7 @@ export async function POST(req: Request) {
   }
 
   const db = supabaseAdmin();
+  const userId = await authUser(req);
 
   // Generera unik inbjudningskod (retry vid krock)
   let group: { id: string; name: string; currency: string; invite_code: string } | null = null;
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
 
   const { data: member, error: mErr } = await db
     .from("split_members")
-    .insert({ group_id: group.id, name: memberName })
+    .insert({ group_id: group.id, name: memberName, user_id: userId })
     .select("id, name, token")
     .single();
   if (mErr) return jsonError(mErr.message, 500);

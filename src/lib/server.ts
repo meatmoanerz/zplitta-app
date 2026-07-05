@@ -79,6 +79,16 @@ export function simplifyDebts(balances: Record<string, number>): Transfer[] {
   return transfers;
 }
 
+/** Verifierar valfri inloggning via Authorization: Bearer <jwt>. Returnerar user-id eller null. */
+export async function authUser(req: Request): Promise<string | null> {
+  const header = req.headers.get("authorization");
+  if (!header?.startsWith("Bearer ")) return null;
+  const jwt = header.slice(7);
+  const { data, error } = await supabaseAdmin().auth.getUser(jwt);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
+
 export function jsonError(message: string, status = 400): Response {
   return Response.json({ error: message }, { status });
 }
