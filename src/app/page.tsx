@@ -75,71 +75,75 @@ export default function Home() {
   }
 
   const inputCls =
-    "w-full rounded-xl border border-line bg-card px-4 py-3 text-base outline-none focus:border-pine focus:ring-2 focus:ring-pine/20";
+    "neo-inset w-full px-5 py-4 text-base text-ink placeholder:text-muted outline-none focus:ring-2 focus:ring-sage/40";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-10">
-      <header className="mb-10">
-        <h1 className="font-display text-5xl font-extrabold tracking-tight text-pine">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-14 pt-12">
+      {/* Hero */}
+      <header className="mb-10 flex flex-col items-center text-center">
+        <div className="neo mb-5 flex h-24 w-24 items-center justify-center rounded-full">
+          <span className="font-display text-4xl font-extrabold text-sage">Z</span>
+        </div>
+        <h1 className="font-display text-4xl font-extrabold tracking-tight">
           Zplitta
         </h1>
-        <p className="mt-2 text-muted">
+        <p className="mt-2 max-w-[26ch] text-muted">
           Dela utgifter med vänner — utan konto, utan krångel.
         </p>
       </header>
 
-      {memberships.length > 0 && (
+      {memberships.length > 0 && mode === "none" && (
         <section className="mb-8">
-          <h2 className="mb-3 font-display text-lg font-bold">Mina grupper</h2>
-          <ul className="space-y-2">
+          <h2 className="mb-3 px-1 font-display text-lg font-bold">Mina grupper</h2>
+          <ul className="space-y-3">
             {memberships.map((m) => (
-              <li key={m.groupId} className="flex items-center gap-2">
+              <li key={m.groupId} className="neo neo-press flex items-center">
                 <button
                   onClick={() => router.push(`/g/${m.groupId}`)}
-                  className="flex-1 rounded-xl border border-line bg-card px-4 py-3 text-left transition hover:border-pine"
+                  className="flex-1 px-5 py-4 text-left"
                 >
-                  <span className="block font-semibold">{m.groupName}</span>
+                  <span className="block font-display text-lg font-bold">
+                    {m.groupName}
+                  </span>
                   <span className="text-sm text-muted">som {m.memberName}</span>
                 </button>
                 <button
                   onClick={() => forget(m.groupId)}
                   aria-label={`Glöm ${m.groupName} på den här enheten`}
-                  className="rounded-xl border border-line px-3 py-3 text-muted transition hover:border-rust hover:text-rust"
+                  className="mr-3 flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-blush-soft hover:text-blush"
                 >
                   ✕
                 </button>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 px-1 text-xs text-muted">
             ✕ glömmer bara gruppen på den här enheten — gå med igen med koden.
           </p>
         </section>
       )}
 
-      {mode === "none" && (
-        <div className="space-y-3">
+      {mode === "none" ? (
+        <div className="mt-auto space-y-4">
           <button
             onClick={() => setMode("create")}
-            className="w-full rounded-xl bg-pine px-4 py-4 font-display text-lg font-bold text-white transition hover:bg-pine-dark"
+            className="neo-pill neo-press w-full bg-sage px-5 py-4 font-display text-lg font-bold text-white hover:bg-sage-deep"
           >
             Skapa ny grupp
           </button>
           <button
             onClick={() => setMode("join")}
-            className="w-full rounded-xl border-2 border-pine px-4 py-4 font-display text-lg font-bold text-pine transition hover:bg-pine-soft"
+            className="neo-pill neo-press w-full bg-raised px-5 py-4 font-display text-lg font-bold text-sage"
           >
             Gå med via kod
           </button>
         </div>
-      )}
-
-      {mode !== "none" && (
-        <div className="rounded-2xl border border-line bg-card p-5">
-          <h2 className="mb-4 font-display text-xl font-bold">
+      ) : (
+        <div className="neo p-6">
+          <h2 className="mb-5 font-display text-2xl font-bold">
             {mode === "create" ? "Skapa ny grupp" : "Gå med i grupp"}
           </h2>
-          <div className="space-y-3">
+          <div className="space-y-4">
             {mode === "create" ? (
               <input
                 className={inputCls}
@@ -149,8 +153,8 @@ export default function Home() {
               />
             ) : (
               <input
-                className={`${inputCls} font-mono uppercase tracking-widest`}
-                placeholder="Inbjudningskod"
+                className={`${inputCls} text-center font-mono text-xl uppercase tracking-[0.4em]`}
+                placeholder="KOD"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 maxLength={6}
@@ -162,21 +166,21 @@ export default function Home() {
               value={memberName}
               onChange={(e) => setMemberName(e.target.value)}
             />
-            {error && <p className="text-sm text-rust">{error}</p>}
-            <div className="flex gap-2 pt-1">
+            {error && <p className="px-1 text-sm text-blush">{error}</p>}
+            <div className="flex gap-3 pt-2">
               <button
                 onClick={mode === "create" ? createGroup : joinGroup}
                 disabled={busy}
-                className="flex-1 rounded-xl bg-pine px-4 py-3 font-display font-bold text-white transition hover:bg-pine-dark disabled:opacity-50"
+                className="neo-pill neo-press flex-1 bg-sage px-5 py-4 font-display font-bold text-white hover:bg-sage-deep disabled:opacity-50"
               >
-                {busy ? "Vänta…" : mode === "create" ? "Skapa" : "Gå med"}
+                {busy ? "Vänta…" : mode === "create" ? "Skapa grupp" : "Gå med"}
               </button>
               <button
                 onClick={() => {
                   setMode("none");
                   setError(null);
                 }}
-                className="rounded-xl border border-line px-4 py-3 text-muted transition hover:border-ink hover:text-ink"
+                className="neo-pill neo-press bg-raised px-6 py-4 font-semibold text-muted"
               >
                 Avbryt
               </button>

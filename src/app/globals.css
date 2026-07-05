@@ -1,22 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #1e2523;
-  --color-paper: #eef0ea;
-  --color-card: #ffffff;
-  --color-pine: #2f6b4f;
-  --color-pine-dark: #24513c;
-  --color-pine-soft: #e3ede7;
-  --color-rust: #b4543a;
-  --color-rust-soft: #f5e6e1;
-  --color-muted: #6b7570;
-  --color-line: #dde1da;
+  /* Soft 3D-palett: varm creme, salvia, blush */
+  --color-base: #efeae2;
+  --color-raised: #f5f1ea;
+  --color-well: #e7e1d7;
+  --color-ink: #3d453f;
+  --color-muted: #878d83;
+  --color-line: #ddd6ca;
+  --color-sage: #4e7a62;
+  --color-sage-deep: #3f6450;
+  --color-sage-soft: #dbe6dc;
+  --color-blush: #c26d58;
+  --color-blush-soft: #f2ded6;
+  --color-mint: #b9d4c2;
+  --color-peach: #eec3a8;
   --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-body: 'Inter Variable', system-ui, sans-serif;
 }
 
 html {
-  background: var(--color-paper);
+  background: var(--color-base);
 }
 
 body {
@@ -31,4 +35,58 @@ body {
 
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+
+/* Neumorfiska ytor */
+.neo {
+  background: var(--color-raised);
+  border-radius: 1.5rem;
+  box-shadow:
+    8px 8px 20px rgba(166, 154, 134, 0.32),
+    -8px -8px 20px rgba(255, 255, 255, 0.85);
+}
+
+.neo-sm {
+  background: var(--color-raised);
+  border-radius: 1rem;
+  box-shadow:
+    4px 4px 10px rgba(166, 154, 134, 0.28),
+    -4px -4px 10px rgba(255, 255, 255, 0.8);
+}
+
+.neo-inset {
+  background: var(--color-well);
+  border-radius: 1rem;
+  box-shadow:
+    inset 4px 4px 8px rgba(166, 154, 134, 0.3),
+    inset -4px -4px 8px rgba(255, 255, 255, 0.75);
+}
+
+.neo-pill {
+  border-radius: 9999px;
+  box-shadow:
+    5px 5px 12px rgba(166, 154, 134, 0.32),
+    -5px -5px 12px rgba(255, 255, 255, 0.85);
+}
+
+.neo-press {
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.neo-press:active {
+  transform: scale(0.98);
+  box-shadow:
+    inset 3px 3px 8px rgba(0, 0, 0, 0.12),
+    inset -3px -3px 8px rgba(255, 255, 255, 0.3);
+}
+
+input, select {
+  font-family: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-press, .neo-press:active {
+    transition: none;
+    transform: none;
+  }
 }
