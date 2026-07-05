@@ -25,3 +25,18 @@ export function removeMembership(groupId: string): void {
 export function getMembership(groupId: string): Membership | undefined {
   return getMemberships().find((x) => x.groupId === groupId);
 }
+
+const PHONE_KEY = "zplitta:phone";
+
+export function getSavedPhone(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(PHONE_KEY);
+}
+
+export function savePhone(phone: string): void {
+  window.localStorage.setItem(PHONE_KEY, phone);
+}
+
+export function clearPhone(): void {
+  window.localStorage.removeItem(PHONE_KEY);
+}

@@ -79,14 +79,14 @@ export function simplifyDebts(balances: Record<string, number>): Transfer[] {
   return transfers;
 }
 
-/** Verifierar valfri inloggning via Authorization: Bearer <jwt>. Returnerar user-id eller null. */
-export async function authUser(req: Request): Promise<string | null> {
-  const header = req.headers.get("authorization");
-  if (!header?.startsWith("Bearer ")) return null;
-  const jwt = header.slice(7);
-  const { data, error } = await supabaseAdmin().auth.getUser(jwt);
-  if (error || !data.user) return null;
-  return data.user.id;
+/** Normaliserar telefonnummer: tar bort skiljetecken, 07… → +467… Returnerar null om ogiltigt. */
+export function normalizePhone(input: string | undefined | null): string | null {
+  if (!input) return null;
+  let p = input.replace(/[\s\-()]/g, "");
+  if (p.startsWith("00")) p = "+" + p.slice(2);
+  if (p.startsWith("0")) p = "+46" + p.slice(1);
+  if (!/^\+\d{8,15}$/.test(p)) return null;
+  return p;
 }
 
 export function jsonError(message: string, status = 400): Response {

@@ -1,11 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { authUser, generateInviteCode, jsonError } from "@/lib/server";
+import { generateInviteCode, jsonError, normalizePhone } from "@/lib/server";
 
 export const runtime = "nodejs";
 
 /** POST { groupName, memberName, currency? } → skapar grupp + första medlem. */
 export async function POST(req: Request) {
-  let body: { groupName?: string; memberName?: string; currency?: string };
+  let body: { groupName?: string; memberName?: string; currency?: string; phone?: string };
   try {
     body = await req.json();
   } catch {
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   }
 
   const db = supabaseAdmin();
-  const userId = await authUser(req);
+  const phone = normalizePhone(body.phone);
 
   // Generera unik inbjudningskod (retry vid krock)
   let group: { id: string; name: string; currency: string; invite_code: string } | null = null;
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 
   const { data: member, error: mErr } = await db
     .from("split_members")
-    .insert({ group_id: group.id, name: memberName, user_id: userId })
+    .insert({ group_id: group.id, name: memberName, phone })
     .select("id, name, token")
     .single();
   if (mErr) return jsonError(mErr.message, 500);

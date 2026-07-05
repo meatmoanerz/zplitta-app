@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Session } from "@supabase/supabase-js";
-import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { getMemberships, removeMembership, saveMembership } from "@/lib/storage";
+import {
+  clearPhone,
+  getMemberships,
+  getSavedPhone,
+  removeMembership,
+  saveMembership,
+  savePhone,
+} from "@/lib/storage";
 import type { Membership } from "@/lib/types";
 
 type Mode = "none" | "create" | "join";
@@ -18,53 +23,12 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-
-  // Synka konto ↔ localStorage: koppla lokala medlemskap + hämta kontots grupper
-  const syncAccount = useCallback(async (s: Session) => {
-    const local = getMemberships();
-    if (local.length > 0) {
-      await fetch("/api/link", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${s.access_token}`,
-        },
-        body: JSON.stringify({ tokens: local.map((m) => m.memberToken) }),
-      }).catch(() => {});
-    }
-    const res = await fetch("/api/my-groups", {
-      headers: { Authorization: `Bearer ${s.access_token}` },
-    }).catch(() => null);
-    if (res?.ok) {
-      const { memberships: remote } = (await res.json()) as {
-        memberships: Membership[];
-      };
-      for (const m of remote) saveMembership(m);
-      setMemberships(getMemberships());
-    }
-  }, []);
+  const [phone, setPhone] = useState<string | null>(null);
 
   useEffect(() => {
     setMemberships(getMemberships());
-    const sb = supabaseBrowser();
-    sb.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (data.session) syncAccount(data.session);
-    });
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      if (s) syncAccount(s);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, [syncAccount]);
-
-  async function authHeader(): Promise<Record<string, string>> {
-    const { data } = await supabaseBrowser().auth.getSession();
-    return data.session
-      ? { Authorization: `Bearer ${data.session.access_token}` }
-      : {};
-  }
+    setPhone(getSavedPhone());
+  }, []);
 
   async function createGroup() {
     setBusy(true);
@@ -72,8 +36,8 @@ export default function Home() {
     try {
       const res = await fetch("/api/groups", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeader()) },
-        body: JSON.stringify({ groupName, memberName }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groupName, memberName, phone }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Något gick fel.");
@@ -96,8 +60,8 @@ export default function Home() {
     try {
       const res = await fetch("/api/join", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeader()) },
-        body: JSON.stringify({ code, memberName }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, memberName, phone }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Något gick fel.");
@@ -185,7 +149,12 @@ export default function Home() {
             </button>
           </div>
           <div className="mt-auto pt-10">
-            <AccountCard session={session} />
+            <PhoneCard
+              phone={phone}
+              memberships={memberships}
+              onPhoneChange={setPhone}
+              onMembershipsChange={() => setMemberships(getMemberships())}
+            />
           </div>
         </>
       ) : (
@@ -242,79 +211,101 @@ export default function Home() {
   );
 }
 
-function AccountCard({ session }: { session: Session | null }) {
+function PhoneCard({
+  phone,
+  memberships,
+  onPhoneChange,
+  onMembershipsChange,
+}: {
+  phone: string | null;
+  memberships: Membership[];
+  onPhoneChange: (p: string | null) => void;
+  onMembershipsChange: () => void;
+}) {
   const [open, setOpen] = useState(false);
-  const [signup, setSignup] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [recover, setRecover] = useState(false);
+  const [phoneInput, setPhoneInput] = useState("");
+  const [nameInput, setNameInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function submit() {
+  const inputCls =
+    "neo-inset w-full px-5 py-3.5 text-base text-ink placeholder:text-muted outline-none focus:ring-2 focus:ring-sage/40";
+
+  async function link() {
     setBusy(true);
     setError(null);
     setMsg(null);
-    const sb = supabaseBrowser();
     try {
-      if (signup) {
-        const { data, error } = await sb.auth.signUp({
-          email: email.trim(),
-          password,
-          options: { emailRedirectTo: window.location.origin },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          setMsg("Kolla din mejl och bekräfta kontot — logga sedan in här.");
-        } else {
-          setMsg("Konto skapat! Dina grupper är nu kopplade.");
-          setOpen(false);
-        }
-      } else {
-        const { error } = await sb.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (error) throw error;
-        setOpen(false);
-      }
+      const res = await fetch("/api/link-phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: phoneInput,
+          tokens: memberships.map((m) => m.memberToken),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Något gick fel.");
+      savePhone(data.phone);
+      onPhoneChange(data.phone);
+      setMsg(`${data.linked} grupp(er) kopplade till ditt nummer.`);
+      setOpen(false);
     } catch (e) {
-      const m = e instanceof Error ? e.message : "Något gick fel.";
-      setError(
-        m.includes("Invalid login")
-          ? "Fel e-post eller lösenord."
-          : m.includes("already registered")
-            ? "E-posten har redan ett konto — logga in istället."
-            : m
-      );
+      setError(e instanceof Error ? e.message : "Något gick fel.");
     }
     setBusy(false);
   }
 
-  async function logout() {
-    await supabaseBrowser().auth.signOut();
+  async function doRecover() {
+    setBusy(true);
+    setError(null);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: phoneInput, name: nameInput }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Något gick fel.");
+      const found = data.memberships as Membership[];
+      if (found.length === 0) {
+        setError("Inga grupper hittades för det numret och namnet.");
+      } else {
+        for (const m of found) saveMembership(m);
+        onMembershipsChange();
+        savePhone(phoneInput);
+        setMsg(`Hittade ${found.length} grupp(er)! De ligger nu under Mina grupper.`);
+        setOpen(false);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Något gick fel.");
+    }
+    setBusy(false);
   }
 
-  const inputCls =
-    "neo-inset w-full px-5 py-3.5 text-base text-ink placeholder:text-muted outline-none focus:ring-2 focus:ring-sage/40";
-
-  if (session) {
+  if (phone && !open) {
     return (
       <div className="neo-sm flex items-center gap-3 px-5 py-4">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sage-soft text-lg">
           ✓
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{session.user.email}</p>
+          <p className="truncate text-sm font-semibold">{phone}</p>
           <p className="text-xs text-muted">
-            Dina grupper är kopplade till kontot
+            Nya grupper kopplas automatiskt till ditt nummer
           </p>
         </div>
         <button
-          onClick={logout}
+          onClick={() => {
+            clearPhone();
+            onPhoneChange(null);
+          }}
           className="shrink-0 text-sm font-semibold text-muted underline underline-offset-2 hover:text-blush"
         >
-          Logga ut
+          Koppla från
         </button>
       </div>
     );
@@ -322,16 +313,31 @@ function AccountCard({ session }: { session: Session | null }) {
 
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        className="neo-sm neo-press w-full px-5 py-4 text-left"
-      >
-        <p className="font-display font-bold">Skydda dina grupper</p>
-        <p className="mt-0.5 text-sm text-muted">
-          Skapa ett konto med e-post så följer grupperna med om du byter enhet
-          eller rensar webbläsaren.
-        </p>
-      </button>
+      <div className="space-y-2">
+        <button
+          onClick={() => {
+            setOpen(true);
+            setRecover(false);
+          }}
+          className="neo-sm neo-press w-full px-5 py-4 text-left"
+        >
+          <p className="font-display font-bold">Skydda dina grupper</p>
+          <p className="mt-0.5 text-sm text-muted">
+            Koppla ditt telefonnummer så kan du hitta grupperna igen på en ny
+            enhet.
+          </p>
+        </button>
+        <button
+          onClick={() => {
+            setOpen(true);
+            setRecover(true);
+          }}
+          className="w-full py-1 text-center text-sm font-semibold text-sage underline underline-offset-2"
+        >
+          Ny enhet? Hitta mina grupper
+        </button>
+        {msg && <p className="px-1 text-center text-sm text-sage">{msg}</p>}
+      </div>
     );
   }
 
@@ -339,13 +345,12 @@ function AccountCard({ session }: { session: Session | null }) {
     <div className="neo p-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-xl font-bold">
-          {signup ? "Skapa konto" : "Logga in"}
+          {recover ? "Hitta mina grupper" : "Koppla telefonnummer"}
         </h2>
         <button
           onClick={() => {
             setOpen(false);
             setError(null);
-            setMsg(null);
           }}
           aria-label="Stäng"
           className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-well"
@@ -356,38 +361,48 @@ function AccountCard({ session }: { session: Session | null }) {
       <div className="space-y-3">
         <input
           className={inputCls}
-          type="email"
-          autoComplete="email"
-          placeholder="E-post"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          type="tel"
+          autoComplete="tel"
+          placeholder="Telefonnummer, t.ex. 070 123 45 67"
+          value={phoneInput}
+          onChange={(e) => setPhoneInput(e.target.value)}
         />
-        <input
-          className={inputCls}
-          type="password"
-          autoComplete={signup ? "new-password" : "current-password"}
-          placeholder={signup ? "Välj lösenord (minst 6 tecken)" : "Lösenord"}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        {recover && (
+          <input
+            className={inputCls}
+            placeholder="Ditt namn (som i grupperna)"
+            value={nameInput}
+            onChange={(e) => setNameInput(e.target.value)}
+          />
+        )}
+        {!recover && (
+          <p className="px-1 text-xs text-muted">
+            Numret kopplas till dina {memberships.length} grupp(er) på den här
+            enheten och används för nya grupper framöver. Ingen verifiering, inga
+            SMS.
+          </p>
+        )}
         {error && <p className="px-1 text-sm text-blush">{error}</p>}
-        {msg && <p className="px-1 text-sm text-sage">{msg}</p>}
         <button
-          onClick={submit}
-          disabled={busy || !email.trim() || password.length < 6}
+          onClick={recover ? doRecover : link}
+          disabled={
+            busy || !phoneInput.trim() || (recover && !nameInput.trim()) ||
+            (!recover && memberships.length === 0)
+          }
           className="neo-pill neo-press w-full bg-sage px-5 py-3.5 font-display font-bold text-white hover:bg-sage-deep disabled:opacity-50"
         >
-          {busy ? "Vänta…" : signup ? "Skapa konto" : "Logga in"}
+          {busy ? "Vänta…" : recover ? "Hitta grupper" : "Koppla nummer"}
         </button>
         <button
           onClick={() => {
-            setSignup(!signup);
+            setRecover(!recover);
             setError(null);
-            setMsg(null);
           }}
           className="w-full pt-1 text-center text-sm font-semibold text-sage underline underline-offset-2"
         >
-          {signup ? "Har du redan ett konto? Logga in" : "Ny här? Skapa konto"}
+          {recover
+            ? "Vill du koppla numret på den här enheten istället?"
+            : "Ny enhet? Hitta mina grupper"}
         </button>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { authUser, jsonError } from "@/lib/server";
+import { jsonError, normalizePhone } from "@/lib/server";
 
 export const runtime = "nodejs";
 
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
  * Tillitsmodell: alla med koden litar vi på — det är så gruppen fungerar utan login.
  */
 export async function POST(req: Request) {
-  let body: { code?: string; memberName?: string };
+  let body: { code?: string; memberName?: string; phone?: string };
   try {
     body = await req.json();
   } catch {
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!code || !memberName) return jsonError("Kod och namn krävs.");
 
   const db = supabaseAdmin();
-  const userId = await authUser(req);
+  const phone = normalizePhone(body.phone);
   const { data: group } = await db
     .from("split_groups")
     .select("id, name, currency, invite_code")
@@ -37,9 +37,9 @@ export async function POST(req: Request) {
     .maybeSingle();
 
   if (existing) {
-    const updates: { is_active?: boolean; user_id?: string } = {};
+    const updates: { is_active?: boolean; phone?: string } = {};
     if (!existing.is_active) updates.is_active = true;
-    if (userId) updates.user_id = userId;
+    if (phone) updates.phone = phone;
     if (Object.keys(updates).length > 0) {
       await db.from("split_members").update(updates).eq("id", existing.id);
     }
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
 
   const { data: member, error } = await db
     .from("split_members")
-    .insert({ group_id: group.id, name: memberName, user_id: userId })
+    .insert({ group_id: group.id, name: memberName, phone })
     .select("id, name, token")
     .single();
   if (error) return jsonError(error.message, 500);
